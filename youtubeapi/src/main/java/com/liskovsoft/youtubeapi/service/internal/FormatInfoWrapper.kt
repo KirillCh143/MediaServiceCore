@@ -14,6 +14,7 @@ import com.liskovsoft.youtubeapi.videoinfo.V2.VideoInfoService
 
 internal object FormatInfoWrapper {
     private enum class ProviderType { INNERTUBE, LEGACY }
+    @Volatile
     private var mCachedFormatInfo: MediaItemFormatInfo? = null
     private val mInnertubeProvider: (AppClient, String, String?) -> MediaItemFormatInfo? =
         { client, videoId, clickTrackingParams -> getFormatInfoInnertube(client, videoId, clickTrackingParams) }
@@ -46,6 +47,9 @@ internal object FormatInfoWrapper {
     fun getFormatInfo(videoId: String?, clickTrackingParams: String?): MediaItemFormatInfo? {
         if (videoId == null)
             return null
+
+        // The playback wants it right now: a prefetch of this video is kept and sped up, a prefetch of another one is cancelled
+        PlaybackPrefetch.claim(videoId)
 
         try {
             synchronized(lock) {
@@ -94,6 +98,40 @@ internal object FormatInfoWrapper {
         mCachedFormatInfo = null
     }
 
+    /**
+     * Fetch the format info in advance (no playback, no history). Runs on the prefetch thread; the thread interrupt cancels it.
+     *
+     * @return true when the info of the video is in the cache after the call
+     */
+    @JvmStatic
+    fun prefetchFormatInfo(videoId: String, clickTrackingParams: String?): Boolean {
+        synchronized(lock) {
+            if (getCachedFormatInfo(videoId) != null) {
+                return true
+            }
+
+            if (Thread.currentThread().isInterrupted) {
+                return false
+            }
+
+            checkSigned()
+
+            // A single pass without fallbacks: the playback is able to look for the playable one by itself
+            val formatInfo = firstInfoWith(videoId, clickTrackingParams, true) { !it.isUnplayable() }
+
+            if (formatInfo == null || Thread.currentThread().isInterrupted) {
+                // The playback nonce was reset by the fetch: the previous cache doesn't match it anymore
+                mCachedFormatInfo = null
+                return false
+            }
+
+            mIsUnplayable = false
+            setCachedFormatInfo(formatInfo, clickTrackingParams)
+
+            return true
+        }
+    }
+
     @JvmStatic
     fun switchNextSubtitle() {
         getVideoInfoService().switchNextSubtitle()
@@ -131,10 +169,18 @@ internal object FormatInfoWrapper {
     }
 
     private fun firstInfoWith(videoId: String, clickTrackingParams: String?, infoTester: (MediaItemFormatInfo) -> Boolean): MediaItemFormatInfo? {
+        return firstInfoWith(videoId, clickTrackingParams, false, infoTester)
+    }
+
+    private fun firstInfoWith(videoId: String, clickTrackingParams: String?, cancellable: Boolean, infoTester: (MediaItemFormatInfo) -> Boolean): MediaItemFormatInfo? {
         val beginClient = getClient()
         var nextClient = beginClient
 
         do {
+            if (cancellable && Thread.currentThread().isInterrupted) {
+                return null
+            }
+
             // NOTE: History fix. CPN should be unique per each /player fetch
             AppService.instance().resetClientPlaybackNonce()
 
