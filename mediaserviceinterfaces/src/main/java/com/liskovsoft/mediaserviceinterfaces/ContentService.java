@@ -2,6 +2,7 @@ package com.liskovsoft.mediaserviceinterfaces;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
+import com.liskovsoft.mediaserviceinterfaces.data.PlaylistHeader;
 import io.reactivex.Observable;
 
 import java.util.List;
@@ -72,4 +73,8 @@ public interface ContentService {
      */
     Observable<MediaGroup> getGroupObserve(String reloadPageKey);
     Observable<MediaGroup> continueGroupObserve(MediaGroup mediaGroup);
+    /**
+     * Title, privacy, owner and number of videos of a playlist
+     */
+    Observable<PlaylistHeader> getPlaylistHeaderObserve(String playlistId);
 }

@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.liskovsoft.mediaserviceinterfaces.ContentService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
+import com.liskovsoft.mediaserviceinterfaces.data.PlaylistHeader;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.youtubeapi.actions.ActionsService;
@@ -228,6 +229,11 @@ class YouTubeContentService implements ContentService {
     @Override
     public Observable<MediaGroup> getGroupObserve(String reloadPageKey) {
         return RxHelper.fromCallable(() -> getGroup(reloadPageKey));
+    }
+
+    @Override
+    public Observable<PlaylistHeader> getPlaylistHeaderObserve(String playlistId) {
+        return RxHelper.fromCallable(() -> getBrowseService2().getPlaylistHeader(playlistId));
     }
 
     @Override

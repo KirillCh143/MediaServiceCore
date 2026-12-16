@@ -2,6 +2,7 @@ package com.liskovsoft.youtubeapi.browse.v2
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
+import com.liskovsoft.mediaserviceinterfaces.data.PlaylistHeader
 import com.liskovsoft.youtubeapi.browse.v2.gen.*
 import com.liskovsoft.youtubeapi.common.helpers.AppClient
 import com.liskovsoft.youtubeapi.common.models.impl.mediagroup.*
@@ -415,6 +416,16 @@ internal open class BrowseService2 {
      */
     fun getGridChannel(channelId: String, params: String? = null): MediaGroup? {
         return getBrowseGridTV({ BrowseApiHelper.getChannelQuery(it, channelId, params) }, MediaGroup.TYPE_CHANNEL_UPLOADS)
+    }
+
+    /**
+     * Title, privacy, owner and number of videos of a playlist (the TV playlist page)
+     */
+    open fun getPlaylistHeader(playlistId: String): PlaylistHeader? {
+        val options = MediaGroupOptions.create(MediaGroup.TYPE_CHANNEL_UPLOADS)
+        val browseResult = mBrowseApi.getBrowseResultTV(BrowseApiHelper.getChannelQuery(options.clientTV, "VL$playlistId"))
+
+        return RetrofitHelper.get(browseResult)?.getPlaylistMetadata()?.toPlaylistHeader()
     }
 
     open fun getGroup(reloadPageKey: String, type: Int, title: String?): MediaGroup? {

@@ -298,6 +298,7 @@ internal fun BrowseResultTV.getContinuationToken(): String? = getSubscriptionsTa
 // Get tabs, e.g. All (Subscriptions), channel1, channel2 etc
 internal fun BrowseResultTV.getTabs() = getSections()?.getOrNull(0)?.tvSecondaryNavSectionRenderer?.tabs?.mapNotNull { it.tabRenderer ?: it.expandableTabRenderer }
 private fun BrowseResultTV.getContent() = contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.content
+internal fun BrowseResultTV.getPlaylistMetadata() = getContent()?.twoColumnRenderer?.leftColumn?.entityMetadataRenderer
 private fun BrowseResultTV.getSections() = contents?.tvBrowseRenderer?.content?.tvSecondaryNavRenderer?.sections
 private fun BrowseResultTV.getSubscriptionsTab() = getTabs()?.firstOrNull { it.getBrowseId() == SUBSCRIPTIONS_BROWSE_ID } ?: getTabs()?.getOrNull(0)
 

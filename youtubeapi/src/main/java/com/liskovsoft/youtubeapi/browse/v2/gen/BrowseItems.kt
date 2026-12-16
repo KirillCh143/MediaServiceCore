@@ -99,8 +99,34 @@ internal data class TwoColumnRenderer(
         val entityMetadataRenderer: EntityMetadataRenderer?
     ) {
         data class EntityMetadataRenderer(
-            val title: TextItem?
-        )
+            val title: TextItem?,
+            val bylines: List<Byline?>?
+        ) {
+            data class Byline(
+                val lineRenderer: LineRenderer?
+            ) {
+                data class LineRenderer(
+                    val items: List<Item?>?
+                ) {
+                    data class Item(
+                        val lineItemRenderer: LineItemRenderer?
+                    ) {
+                        data class LineItemRenderer(
+                            val text: TextItem?,
+                            val badge: Badge?
+                        ) {
+                            data class Badge(
+                                val metadataBadgeRenderer: MetadataBadgeRenderer?
+                            ) {
+                                data class MetadataBadgeRenderer(
+                                    val icon: IconItem?
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
     data class RightColumn(
         val playlistVideoListRenderer: PlaylistVideoListRenderer?
