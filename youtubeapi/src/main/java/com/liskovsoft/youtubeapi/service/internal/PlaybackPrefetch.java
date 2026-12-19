@@ -59,6 +59,18 @@ public final class PlaybackPrefetch {
      * The card with the video is focused. Pass null when the focus left the videos (a section, a dialog...).
      */
     public static void focus(String videoId, String clickTrackingParams) {
+        schedule(videoId, clickTrackingParams, true);
+    }
+
+    /**
+     * MOD: the video the player will likely open next (the next video): fetched in advance whatever the focus option says
+     * (it has its own option in the app).
+     */
+    public static void prefetch(String videoId, String clickTrackingParams) {
+        schedule(videoId, clickTrackingParams, false);
+    }
+
+    private static void schedule(String videoId, String clickTrackingParams, boolean checkEnabled) {
         synchronized (LOCK) {
             if (videoId != null && videoId.equals(sSelected)) {
                 return; // already scheduled or done
@@ -66,7 +78,7 @@ public final class PlaybackPrefetch {
 
             cancelLocked();
 
-            if (!sEnabled || videoId == null || videoId.length() != VIDEO_ID_LENGTH) {
+            if ((checkEnabled && !sEnabled) || videoId == null || videoId.length() != VIDEO_ID_LENGTH) {
                 return;
             }
 

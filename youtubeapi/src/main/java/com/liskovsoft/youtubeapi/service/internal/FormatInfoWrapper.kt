@@ -14,8 +14,21 @@ import com.liskovsoft.youtubeapi.videoinfo.V2.VideoInfoService
 
 internal object FormatInfoWrapper {
     private enum class ProviderType { INNERTUBE, LEGACY }
-    @Volatile
-    private var mCachedFormatInfo: MediaItemFormatInfo? = null
+
+    /**
+     * MOD: the format info and the playback nonce of its /player fetch. The nonce is reset before each fetch, so it's kept
+     * per video: the history of the playing video goes with its own nonce even after the next video is fetched in advance.
+     */
+    private class Entry(val formatInfo: MediaItemFormatInfo, val cpn: String?)
+
+    // MOD: the played videos, the current and the previous one (its last history update may come after the next video's load)
+    private const val PLAYBACK_CACHE_SIZE = 2
+    private val mPlaybackEntries = LinkedHashMap<String, Entry>()
+    // MOD: the videos fetched in advance (the next video, a focused card): become played ones on their getFormatInfo
+    private const val PREFETCH_CACHE_SIZE = 2
+    private val mPrefetchedEntries = LinkedHashMap<String, Entry>()
+    // MOD: guards the cache only (never held during a fetch, unlike the lock)
+    private val cacheLock = Any()
     private val mInnertubeProvider: (AppClient, String, String?) -> MediaItemFormatInfo? =
         { client, videoId, clickTrackingParams -> getFormatInfoInnertube(client, videoId, clickTrackingParams) }
     private val mLegacyProvider: (AppClient, String, String?) -> MediaItemFormatInfo? =
@@ -54,10 +67,12 @@ internal object FormatInfoWrapper {
             synchronized(lock) {
                 //videoId = "K04WmBtVsOs"; // the testing video: Memories of Memories
 
-                val cachedFormatInfo = getCachedFormatInfo(videoId)
+                val cachedEntry = findEntry(videoId)
 
-                if (cachedFormatInfo != null) {
-                    return cachedFormatInfo
+                if (cachedEntry != null) {
+                    mIsUnplayable = false // only playable ones are cached
+                    putPlaybackEntry(cachedEntry) // a prefetched video is played now
+                    return cachedEntry.formatInfo
                 }
 
                 checkSigned()
@@ -66,7 +81,7 @@ internal object FormatInfoWrapper {
 
                 mIsUnplayable = formatInfo?.isUnplayable ?: true
 
-                setCachedFormatInfo(formatInfo, clickTrackingParams)
+                createEntry(formatInfo, clickTrackingParams)?.let { putPlaybackEntry(it) }
 
                 return formatInfo
             }
@@ -94,7 +109,45 @@ internal object FormatInfoWrapper {
 
     @JvmStatic
     fun invalidateCache() {
-        mCachedFormatInfo = null
+        synchronized(cacheLock) {
+            mPlaybackEntries.clear()
+            mPrefetchedEntries.clear()
+        }
+    }
+
+    /**
+     * MOD: the format info for a history update of the video: from the cache (a played or prefetched video) or fetched.<br/>
+     * Unlike [getFormatInfo], doesn't claim (a prefetch of the next video goes on). The auth sync (a /player fetch) goes with
+     * the video's own nonce, see [getClientPlaybackNonce].
+     */
+    @JvmStatic
+    fun getFormatInfoForHistory(videoId: String?): MediaItemFormatInfo? {
+        if (videoId == null)
+            return null
+
+        synchronized(lock) {
+            var entry = findEntry(videoId)
+
+            if (entry == null) {
+                checkSigned()
+                val formatInfo = firstPlayable(videoId, null)
+                entry = createEntry(formatInfo, null) ?: return formatInfo
+                putPlaybackEntry(entry)
+            }
+
+            entry.cpn?.let { AppService.instance().setClientPlaybackNonce(it) }
+            syncWithAuthInfoIfNeeded(entry.formatInfo)
+
+            return entry.formatInfo
+        }
+    }
+
+    /**
+     * MOD: the playback nonce of the video's /player fetch (the tracking of its history must use it), null if not cached
+     */
+    @JvmStatic
+    fun getClientPlaybackNonce(videoId: String?): String? {
+        return findEntry(videoId)?.cpn
     }
 
     /**
@@ -105,7 +158,7 @@ internal object FormatInfoWrapper {
     @JvmStatic
     fun prefetchFormatInfo(videoId: String, clickTrackingParams: String?): Boolean {
         synchronized(lock) {
-            if (getCachedFormatInfo(videoId) != null) {
+            if (findEntry(videoId) != null) {
                 return true
             }
 
@@ -119,13 +172,13 @@ internal object FormatInfoWrapper {
             val formatInfo = firstInfoWith(videoId, clickTrackingParams, true) { !it.isUnplayable() }
 
             if (formatInfo == null || Thread.currentThread().isInterrupted) {
-                // The playback nonce was reset by the fetch: the previous cache doesn't match it anymore
-                mCachedFormatInfo = null
+                // The played videos keep their own nonces (see Entry): their cache stays valid
                 return false
             }
 
-            mIsUnplayable = false
-            setCachedFormatInfo(formatInfo, clickTrackingParams)
+            val entry = createEntry(formatInfo, clickTrackingParams) ?: return false
+
+            putEntry(mPrefetchedEntries, entry, PREFETCH_CACHE_SIZE)
 
             return true
         }
@@ -213,18 +266,46 @@ internal object FormatInfoWrapper {
         return YouTubeMediaItemFormatInfo.from(videoInfo)
     }
 
-    private fun getCachedFormatInfo(videoId: String?): MediaItemFormatInfo? {
-        return mCachedFormatInfo?.takeIf { videoId != null && it.getVideoId() == videoId && it.isCacheActual() }
+    private fun findEntry(videoId: String?): Entry? {
+        if (videoId == null)
+            return null
+
+        synchronized(cacheLock) {
+            return (mPlaybackEntries[videoId] ?: mPrefetchedEntries[videoId])?.takeIf { it.formatInfo.isCacheActual() }
+        }
     }
 
-    private fun setCachedFormatInfo(formatInfo: MediaItemFormatInfo?, clickTrackingParams: String?) {
-        if (formatInfo == null || formatInfo.isUnplayable()) {
-            mCachedFormatInfo = null
-            return
+    /**
+     * Right after the fetch: the nonce of the app service is the one the fetch used (it's reset before each fetch, under the lock)
+     */
+    private fun createEntry(formatInfo: MediaItemFormatInfo?, clickTrackingParams: String?): Entry? {
+        if (formatInfo == null || formatInfo.isUnplayable() || formatInfo.getVideoId() == null) {
+            return null
         }
 
-        mCachedFormatInfo = formatInfo
         formatInfo.setClickTrackingParams(clickTrackingParams)
+
+        return Entry(formatInfo, AppService.instance().getClientPlaybackNonce())
+    }
+
+    private fun putPlaybackEntry(entry: Entry) {
+        synchronized(cacheLock) {
+            mPrefetchedEntries.remove(entry.formatInfo.getVideoId())
+            putEntry(mPlaybackEntries, entry, PLAYBACK_CACHE_SIZE)
+        }
+    }
+
+    private fun putEntry(entries: LinkedHashMap<String, Entry>, entry: Entry, maxSize: Int) {
+        val videoId = entry.formatInfo.getVideoId() ?: return
+
+        synchronized(cacheLock) {
+            entries.remove(videoId)
+            entries[videoId] = entry // the newest is the last
+
+            while (entries.size > maxSize) {
+                entries.remove(entries.keys.first())
+            }
+        }
     }
 
     private fun checkSigned() {

@@ -161,6 +161,13 @@ public class AppService {
     }
 
     /**
+     * MOD: back to the nonce of an earlier /player fetch (its video's history and auth sync must go with it)
+     */
+    public synchronized void setClientPlaybackNonce(String clientPlaybackNonce) {
+        mClientPlaybackNonce = clientPlaybackNonce;
+    }
+
+    /**
      * Constant used in {@link AuthApi}
      */
     public String getClientId() {

@@ -33,6 +33,14 @@ public class TrackingService {
 
     public void updateWatchTime(String videoId, float positionSec, float lengthSeconds,
                                 String eventId, String visitorMonitoringData, String ofParam) {
+        updateWatchTime(videoId, positionSec, lengthSeconds, eventId, visitorMonitoringData, ofParam, null);
+    }
+
+    /**
+     * @param clientPlaybackNonce MOD: the nonce of the video's /player fetch (null: the current one of the app)
+     */
+    public void updateWatchTime(String videoId, float positionSec, float lengthSeconds,
+                                String eventId, String visitorMonitoringData, String ofParam, String clientPlaybackNonce) {
         if (Helpers.anyNull(videoId, eventId, visitorMonitoringData, ofParam)) {
             return;
         }
@@ -42,7 +50,7 @@ public class TrackingService {
                 lengthSeconds,
                 getOldPositionSec(videoId, positionSec),
                 positionSec,
-                getAppService().getClientPlaybackNonce(),
+                clientPlaybackNonce != null ? clientPlaybackNonce : getAppService().getClientPlaybackNonce(),
                 eventId,
                 visitorMonitoringData,
                 ofParam

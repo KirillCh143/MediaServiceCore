@@ -161,19 +161,19 @@ public class YouTubeMediaItemService implements MediaItemService {
     public void updateHistoryPosition(String videoId, float positionSec) {
         checkSigned();
 
-        MediaItemFormatInfo formatInfo = getFormatInfo(videoId);
+        // MOD: the cached one (a played video or the one fetched in advance) without cancelling a running prefetch.
+        // Improve the performance by fetching the history data (auth sync) on the second run.
+        MediaItemFormatInfo formatInfo = FormatInfoWrapper.getFormatInfoForHistory(videoId);
 
         if (formatInfo == null) {
             Log.e(TAG, "Can't update history for video id %s. formatInfo == null", videoId);
             return;
         }
 
-        // Improve the performance by fetching the history data on the second run
-        FormatInfoWrapper.syncWithAuthInfoIfNeeded(formatInfo);
-
+        // MOD: the nonce of this video's /player fetch, not the last fetched one (the next video may be fetched in advance)
         getTrackingService().updateWatchTime(
                 formatInfo.getVideoId(), positionSec, Helpers.parseFloat(formatInfo.getLengthSeconds()), formatInfo.getEventId(),
-                formatInfo.getVisitorMonitoringData(), formatInfo.getOfParam());
+                formatInfo.getVisitorMonitoringData(), formatInfo.getOfParam(), FormatInfoWrapper.getClientPlaybackNonce(videoId));
     }
 
     @Override
