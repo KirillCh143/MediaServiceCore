@@ -13,7 +13,25 @@ public interface ChannelHeader {
      */
     String getSubtitle();
 
+    /**
+     * The description as one paragraph (for a short preview)
+     */
     String getDescription();
+
+    /**
+     * The whole description with its line breaks (the About panel)
+     */
+    String getFullDescription();
+
+    /**
+     * Localized title of the info rows, e.g. "More info"
+     */
+    String getMoreInfoTitle();
+
+    /**
+     * Localized info rows of the About panel: country, joined date, subscribers, videos, views
+     */
+    java.util.List<String> getMoreInfo();
 
     String getAvatarUrl();
 

@@ -11,6 +11,9 @@ internal data class ChannelHeaderImpl(
     private val title: String?,
     private val subtitle: String?,
     private val description: String?,
+    private val fullDescription: String?,
+    private val moreInfoTitle: String?,
+    private val moreInfo: List<String>?,
     private val avatarUrl: String?,
     private val bannerUrl: String?,
     private val subscribed: Boolean,
@@ -21,6 +24,9 @@ internal data class ChannelHeaderImpl(
     override fun getTitle(): String? = title
     override fun getSubtitle(): String? = subtitle
     override fun getDescription(): String? = description
+    override fun getFullDescription(): String? = fullDescription
+    override fun getMoreInfoTitle(): String? = moreInfoTitle
+    override fun getMoreInfo(): List<String>? = moreInfo
     override fun getAvatarUrl(): String? = avatarUrl
     override fun getBannerUrl(): String? = bannerUrl
     override fun isSubscribed(): Boolean = subscribed
@@ -36,14 +42,18 @@ internal fun ChannelHeaderRenderer.toChannelHeader(channelId: String?): ChannelH
         ?.joinToString(" • ")
 
     // NOTE: not the compact description: without a description it is a stub like "More about this channel"
-    val description = selectableDescription?.selectableTextRenderer?.onSelectCommand?.showEngagementPanelEndpoint
-        ?.engagementPanel?.engagementPanelSectionListRenderer?.content?.aboutChannelViewModel?.description
+    val about = selectableDescription?.selectableTextRenderer?.onSelectCommand?.showEngagementPanelEndpoint
+        ?.engagementPanel?.engagementPanelSectionListRenderer?.content?.aboutChannelViewModel
+    val description = about?.description
 
     return ChannelHeaderImpl(
         subscribeButton?.channelId ?: channelId,
         title?.getText(),
         subtitleText?.ifEmpty { null },
         description?.replace(Regex("\\s*\\n\\s*"), " ")?.trim()?.ifEmpty { null }, // one paragraph
+        description?.trim()?.ifEmpty { null },
+        about?.additionalInfoLabel?.getText(),
+        about?.infoRows?.mapNotNull { it?.label?.trim()?.ifEmpty { null } }?.ifEmpty { null },
         avatar?.getHighResThumbnailUrl(),
         backgroundImage?.getBannerUrl(),
         subscribeButton?.subscribed ?: false,

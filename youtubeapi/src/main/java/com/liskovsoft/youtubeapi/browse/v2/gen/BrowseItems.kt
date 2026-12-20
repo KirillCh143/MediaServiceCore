@@ -139,8 +139,14 @@ internal data class ChannelHeaderRenderer(
                                 val aboutChannelViewModel: AboutChannelViewModel?
                             ) {
                                 data class AboutChannelViewModel(
-                                    val description: String?
-                                )
+                                    val description: String?,
+                                    val additionalInfoLabel: TextItem?,
+                                    val infoRows: List<InfoRow?>?
+                                ) {
+                                    data class InfoRow(
+                                        val label: String?
+                                    )
+                                }
                             }
                         }
                     }
