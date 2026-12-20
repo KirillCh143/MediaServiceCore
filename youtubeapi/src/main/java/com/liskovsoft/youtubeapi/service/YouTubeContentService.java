@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.liskovsoft.mediaserviceinterfaces.ContentService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelHeader;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistHeader;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
@@ -235,6 +236,15 @@ class YouTubeContentService implements ContentService {
     @Override
     public Observable<PlaylistHeader> getPlaylistHeaderObserve(String playlistId) {
         return RxHelper.fromCallable(() -> getBrowseService2().getPlaylistHeader(playlistId));
+    }
+
+    @Override
+    public Observable<ChannelHeader> getChannelHeaderObserve(String channelId) {
+        return RxHelper.fromCallable(() -> {
+            checkSigned();
+            String canonicalId = UtilsService.canonicalChannelId(channelId);
+            return canonicalId != null ? getBrowseService2().getChannelHeader(canonicalId) : null;
+        });
     }
 
     @Override

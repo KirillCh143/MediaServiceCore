@@ -1,5 +1,6 @@
 package com.liskovsoft.youtubeapi.browse.v2
 
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelHeader
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistHeader
@@ -17,6 +18,10 @@ import com.liskovsoft.youtubeapi.next.v2.gen.getShelves
 
 internal open class BrowseService2 {
     private val mBrowseApi = RetrofitHelper.create(BrowseApi::class.java)
+    // Headers of the last opened channels (the channel page response already has them)
+    private val mChannelHeaders = object : LinkedHashMap<String, ChannelHeader>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ChannelHeader>?) = size > 10
+    }
 
     //fun getHome(): List<MediaGroup?>? {
     //    val home = getBrowseRows(BrowseApiHelper.getHomeQueryWeb(), MediaGroup.TYPE_HOME)
@@ -408,7 +413,29 @@ internal open class BrowseService2 {
             return null
         }
 
-        return getBrowseRowsTV({ BrowseApiHelper.getChannelQuery(it, channelId, params) }, MediaGroup.TYPE_CHANNEL, MediaGroup.TYPE_CHANNEL_UPLOADS)
+        return getBrowseRowsTV({ BrowseApiHelper.getChannelQuery(it, channelId, params) }, MediaGroup.TYPE_CHANNEL, MediaGroup.TYPE_CHANNEL_UPLOADS) {
+            if (params == null) saveChannelHeader(channelId, it)
+        }
+    }
+
+    private fun saveChannelHeader(channelId: String, browseResult: BrowseResultTV) {
+        val header = browseResult.getChannelHeader()?.toChannelHeader(channelId) ?: return
+        synchronized(mChannelHeaders) { mChannelHeaders[channelId] = header }
+    }
+
+    /**
+     * Banner, avatar, description and subscription of a channel (the top of the TV channel page)
+     */
+    open fun getChannelHeader(channelId: String): ChannelHeader? {
+        synchronized(mChannelHeaders) { mChannelHeaders[channelId] }?.let { return it }
+
+        val options = MediaGroupOptions.create(MediaGroup.TYPE_CHANNEL)
+        val browseResult = mBrowseApi.getBrowseResultTV(BrowseApiHelper.getChannelQuery(options.clientTV, channelId))
+
+        return RetrofitHelper.get(browseResult)?.let {
+            saveChannelHeader(channelId, it)
+            synchronized(mChannelHeaders) { mChannelHeaders[channelId] }
+        }
     }
 
     /**
@@ -542,12 +569,14 @@ internal open class BrowseService2 {
         }
     }
 
-    private fun getBrowseRowsTV(query: (AppClient) -> String, sectionType: Int, gridType: Int = MediaGroup.TYPE_UNDEFINED): Pair<List<MediaGroup?>?, String?>? {
+    private fun getBrowseRowsTV(query: (AppClient) -> String, sectionType: Int, gridType: Int = MediaGroup.TYPE_UNDEFINED,
+                                onResult: ((BrowseResultTV) -> Unit)? = null): Pair<List<MediaGroup?>?, String?>? {
         val rowsOptions = MediaGroupOptions.create(sectionType)
         val gridOptions = MediaGroupOptions.create(gridType)
         val browseResult = mBrowseApi.getBrowseResultTV(query(rowsOptions.clientTV))
 
         return RetrofitHelper.get(browseResult)?.let {
+            onResult?.invoke(it)
             val result = mutableListOf<MediaGroup?>()
             it.getShelves()?.forEach { if (it != null) addOrMerge(result, ShelfSectionMediaGroup(it, rowsOptions)) }
 

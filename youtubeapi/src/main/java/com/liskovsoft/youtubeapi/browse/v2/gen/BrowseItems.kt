@@ -82,13 +82,72 @@ internal data class RichSectionRenderer(
 
 internal data class TvSurfaceContentRenderer(
     val content: Content?,
-    val continuation: ContinuationItem?
+    val continuation: ContinuationItem?,
+    val header: Header?
 ) {
     data class Content(
         val sectionListRenderer: ShelfListWrapper?,
         val gridRenderer: GridRenderer?, // TV
         val twoColumnRenderer: TwoColumnRenderer? // TV
     )
+    data class Header(
+        val channelHeaderRenderer: ChannelHeaderRenderer? // TV channel page
+    )
+}
+
+/**
+ * Top of the TV channel page: banner (backgroundImage), avatar, title, "@handle • N subscribers", buttons, description
+ */
+internal data class ChannelHeaderRenderer(
+    val backgroundImage: ThumbnailItem?,
+    val avatar: ThumbnailItem?,
+    val title: TextItem?,
+    val subtitle: TwoColumnRenderer.LeftColumn.EntityMetadataRenderer.Byline?,
+    val buttons: List<Button?>?,
+    val selectableDescription: SelectableDescription?
+) {
+    data class Button(
+        val subscribeButtonRenderer: SubscribeButton?
+    ) {
+        data class SubscribeButton(
+            val subscribed: Boolean?,
+            val channelId: String?,
+            val subscribedButtonText: TextItem?,
+            val unsubscribedButtonText: TextItem?
+        )
+    }
+    data class SelectableDescription(
+        val selectableTextRenderer: SelectableTextRenderer?
+    ) {
+        data class SelectableTextRenderer(
+            val compactDescription: TextItem?,
+            val onSelectCommand: OnSelectCommand?
+        ) {
+            data class OnSelectCommand(
+                val showEngagementPanelEndpoint: ShowEngagementPanelEndpoint?
+            ) {
+                data class ShowEngagementPanelEndpoint(
+                    val engagementPanel: EngagementPanel?
+                ) {
+                    data class EngagementPanel(
+                        val engagementPanelSectionListRenderer: PanelRenderer?
+                    ) {
+                        data class PanelRenderer(
+                            val content: PanelContent?
+                        ) {
+                            data class PanelContent(
+                                val aboutChannelViewModel: AboutChannelViewModel?
+                            ) {
+                                data class AboutChannelViewModel(
+                                    val description: String?
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 internal data class TwoColumnRenderer(

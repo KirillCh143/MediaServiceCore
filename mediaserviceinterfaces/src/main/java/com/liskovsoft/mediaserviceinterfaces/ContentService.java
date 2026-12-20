@@ -2,6 +2,7 @@ package com.liskovsoft.mediaserviceinterfaces;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelHeader;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistHeader;
 import io.reactivex.Observable;
 
@@ -77,4 +78,8 @@ public interface ContentService {
      * Title, privacy, owner and number of videos of a playlist
      */
     Observable<PlaylistHeader> getPlaylistHeaderObserve(String playlistId);
+    /**
+     * Banner, avatar, description and subscription of the channel. Taken from the last channel page load when possible.
+     */
+    Observable<ChannelHeader> getChannelHeaderObserve(String channelId);
 }
